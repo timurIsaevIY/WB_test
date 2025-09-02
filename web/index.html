@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Order Lookup</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="container">
+    <h1>Поиск заказа</h1>
+    <input type="text" id="orderId" placeholder="Введите ID заказа">
+    <button onclick="fetchOrder()">Найти</button>
+
+    <pre id="result"></pre>
+</div>
+
+<script>
+    async function fetchOrder() {
+        const orderId = document.getElementById('orderId').value;
+        const result = document.getElementById('result');
+        result.textContent = 'Загрузка...';
+
+        try {
+            const response = await fetch(`/orders/${orderId}`);
+            if (!response.ok) {
+                result.textContent = 'Заказ не найден или ошибка на сервере.';
+                return;
+            }
+
+            const data = await response.json();
+            result.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+            result.textContent = 'Ошибка запроса: ' + err;
+        }
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+services:
+  postgres:
+    container_name: postgres
+    image: postgres:16
+    environment:
+      POSTGRES_DB: orders
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: user
+    volumes:
+      - ./db:/docker-entrypoint-initdb.d
+    ports:
+      - "5432:5432"
+  kafka:
+    container_name: kafka
+    image: apache/kafka-native
+    ports:
+      - "9092:9092"
+    environment:
+        KAFKA_LISTENERS: CONTROLLER://localhost:9091,HOST://0.0.0.0:9092,DOCKER://0.0.0.0:9093
+        KAFKA_ADVERTISED_LISTENERS: HOST://localhost:9092,DOCKER://kafka:9093
+        KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,DOCKER:PLAINTEXT,HOST:PLAINTEXT
+
+        KAFKA_NODE_ID: 1
+        KAFKA_PROCESS_ROLES: broker,controller
+        KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+        KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9091
+
+        KAFKA_INTER_BROKER_LISTENER_NAME: DOCKER
+
+        KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+  service:
+    container_name: service
+    build:
+      context: .
+      dockerfile: ./build/Dockerfile
+    environment:
+      - LOG_LEVEL=Debug
+    ports:
+      - "8080:8080"
+    depends_on:
+      - postgres
+      - kafka
