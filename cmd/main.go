@@ -2,6 +2,7 @@ package main
 
 import (
 	"WB_test/internal/cache"
+	"WB_test/internal/config"
 	"WB_test/internal/orders/delivery"
 	"WB_test/internal/orders/repo"
 	"WB_test/kafka/consumer"
@@ -9,6 +10,7 @@ import (
 	"WB_test/kafka/producer"
 	"context"
 	"database/sql"
+	"fmt"
 	"github.com/gorilla/mux"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"log"
@@ -22,8 +24,16 @@ import (
 )
 
 func main() {
+
+	cfg := config.Load()
+
 	logger := setupLogger()
-	db, err := sql.Open("pgx", "host=postgres port=5432 user=user password=user dbname=orders sslmode=disable")
+
+	db, err := sql.Open("pgx",
+		fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=disable",
+			cfg.DB.Host, cfg.DB.Port, cfg.DB.User, cfg.DB.Pass, cfg.DB.Name,
+		),
+	)
 	if err != nil {
 		log.Fatalf("Failed to connect to database: %v", err)
 	}
@@ -34,8 +44,8 @@ func main() {
 
 	kafkaHandler := handler.NewOrderHandler(db)
 
-	go consumer.StartKafkaReader(kafkaHandler, logger, ctx)
-	go producer.StartKafkaWriter(ctx)
+	go producer.StartKafkaWriter(ctx, cfg)
+	go consumer.StartKafkaReader(kafkaHandler, logger, ctx, cfg)
 
 	ordersRepo := repo.NewOrderImpl(db)
 	cache1 := cache.NewCache(time.Second*30, ctx, ordersRepo)
@@ -46,8 +56,11 @@ func main() {
 	router.PathPrefix("/").Handler(http.FileServer(http.Dir("./web")))
 
 	httpServer := &http.Server{
-		Addr:    ":8080",
-		Handler: router,
+		Addr:         fmt.Sprintf(":%s", cfg.HttpSrv.Address),
+		Handler:      router,
+		IdleTimeout:  cfg.HttpSrv.IdleTimeout,
+		ReadTimeout:  cfg.HttpSrv.ReadTimeout,
+		WriteTimeout: cfg.HttpSrv.WriteTimeout,
 	}
 
 	go func() {
@@ -55,7 +68,7 @@ func main() {
 			logger.Error("Failed to serve HTTP", "error", err)
 			os.Exit(1)
 		}
-		logger.Info("HTTP server listening on port 8080")
+		logger.Info(fmt.Sprintf("HTTP server listening on port %s", cfg.HttpSrv.Address))
 	}()
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGINT, syscall.SIGTERM)

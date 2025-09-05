@@ -1,6 +1,7 @@
 package producer
 
 import (
+	"WB_test/internal/config"
 	"WB_test/internal/models"
 	"context"
 	"encoding/json"
@@ -12,11 +13,11 @@ import (
 	"github.com/segmentio/kafka-go"
 )
 
-func StartKafkaWriter(ctx context.Context) {
+func StartKafkaWriter(ctx context.Context, cfg config.Config) {
 	writer := kafka.Writer{
-		Addr:     kafka.TCP("kafka:9093"),
+		Addr:     kafka.TCP(cfg.Kafka.Address),
 		Balancer: &kafka.LeastBytes{},
-		Topic:    "orders",
+		Topic:    cfg.Kafka.Topic,
 	}
 	defer writer.Close()
 

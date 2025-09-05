@@ -1,6 +1,7 @@
 package consumer
 
 import (
+	"WB_test/internal/config"
 	"WB_test/internal/models"
 	i "WB_test/kafka"
 	"context"
@@ -9,12 +10,13 @@ import (
 	"log/slog"
 )
 
-func StartKafkaReader(handler i.OrderHandler, logger *slog.Logger, ctx context.Context) {
+func StartKafkaReader(handler i.OrderHandler, logger *slog.Logger, ctx context.Context, cfg config.Config) {
 	reader := kafka.NewReader(kafka.ReaderConfig{
-		Brokers:        []string{"kafka:9093"},
-		Topic:          "orders",
+		Brokers:        []string{cfg.Kafka.Address},
+		Topic:          cfg.Kafka.Topic,
 		CommitInterval: 0,
 		GroupID:        "group",
+		StartOffset:    kafka.FirstOffset,
 	})
 	defer reader.Close()
 
